@@ -24,3 +24,18 @@ export const voiceConfig = sqliteTable("voice_config", {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+// Singleton row (id = 1): the call persona. Both columns are optional.
+// No row (or both empty) means "no forced character": the model speaks as
+// itself (Muse) under its own name and persona. Setting assistantName
+// and/or personaNote overrides that — e.g. the owner's setup names the
+// assistant ハンバーグくん. Written via setPersonaConfig; read by
+// sendMessage (prompt) and by the client (display name).
+export const personaConfig = sqliteTable("persona_config", {
+  id: integer("id").primaryKey(),
+  assistantName: text("assistant_name"),
+  personaNote: text("persona_note"),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});

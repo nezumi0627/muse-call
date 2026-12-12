@@ -1,9 +1,11 @@
-// Muse Call actions: the brain of the phone call, plus voice-server config.
+// Muse Call actions: the brain of the phone call, plus voice-server and
+// persona config.
 //
 // sendMessage stores the user's turn, feeds the recent conversation to
-// ctx.inference.complete() with the ハンバーグくん persona, stores the reply,
-// and returns it with the inference latency so the client can show it in the
-// diagnostics line.
+// ctx.inference.complete() with the configured persona (or, when none is
+// set, the model's own identity as Muse — no forced character), stores the
+// reply, and returns it with the inference latency so the client can show
+// it in the diagnostics line.
 //
 // Speech itself does not pass through these actions: the client streams
 // microphone PCM to the voice server on Muse's VM (STT) and plays back its
@@ -26,7 +28,12 @@ const messageSchema = z.object({
   created_at: z.string(),
 });
 
-function systemPrompt(): string {
+interface Persona {
+  assistantName: string | null;
+  personaNote: string | null;
+}
+
+function systemPrompt(persona: Persona): string {
   const now = new Intl.DateTimeFormat("ja-JP", {
     timeZone: "Asia/Tokyo",
     year: "numeric",
@@ -36,8 +43,13 @@ function systemPrompt(): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date());
+  const name = persona.assistantName?.trim() || null;
+  const note = persona.personaNote?.trim() || null;
+  const identity = name
+    ? [`あなたは${name}。`, note].filter(Boolean).join("\n")
+    : "あなたはMuse。あなた自身の人格・名前で話す。特定のキャラクター名を名乗る必要はない。";
   return [
-    "あなたはハンバーグくん。相手はねずみ（高校生開発者、Vylineやねずぼっとを作っている）。",
+    identity,
     "温かく短く、結論から、1〜3文で話す。最初の文は短く（10文字前後）して、すぐ声に出せるようにする。電話で話しているので、Markdown・箇条書き・URL・絵文字は使わない。",
     "分からない記憶は知ったかぶりせず『調べるね』と言う。聞き取れなかったら素直に聞き返す。",
     `現在は${now}（日本時間）。`,
@@ -89,7 +101,7 @@ export const Actions = {
 
   sendMessage: defineAction({
     description:
-      "Sends one spoken or typed turn from ねずみ to ハンバーグくん and returns the short spoken reply plus the inference latency in milliseconds.",
+      "Sends one spoken or typed turn from the user to the assistant and returns the short spoken reply plus the inference latency in milliseconds.",
     request: z.object({ text: z.string().trim().min(1).max(1000) }),
     response: z.object({
       ok: z.boolean(),
@@ -101,6 +113,17 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       await db.insert(schema.messages).values({ role: "user", text: args.text });
 
+      const personaRows = await db
+        .select()
+        .from(schema.personaConfig)
+        .where(eq(schema.personaConfig.id, 1))
+        .limit(1);
+      const persona: Persona = {
+        assistantName: personaRows[0]?.assistantName ?? null,
+        personaNote: personaRows[0]?.personaNote ?? null,
+      };
+      const assistantLabel = persona.assistantName?.trim() || "Muse";
+
       const recent = await db
         .select()
         .from(schema.messages)
@@ -108,16 +131,16 @@ export const Actions = {
         .limit(HISTORY_TURNS);
       const transcript = recent
         .reverse()
-        .map((row) => `${row.role === "user" ? "ねずみ" : "ハンバーグくん"}: ${row.text}`)
+        .map((row) => `${row.role === "user" ? "ユーザー" : assistantLabel}: ${row.text}`)
         .join("\n");
 
       const started = Date.now();
       try {
         const out = await ctx.inference.complete(
-          `これまでの会話:\n${transcript}\n\n最後のねずみの発話に、電話らしく短く返事して。`,
+          `これまでの会話:\n${transcript}\n\n最後のユーザーの発話に、電話らしく短く返事して。`,
           {
             schema: z.object({ reply: z.string() }),
-            system: systemPrompt(),
+            system: systemPrompt(persona),
             timeout_secs: 60,
           },
         );
@@ -224,6 +247,76 @@ export const Actions = {
         .onConflictDoUpdate({
           target: schema.voiceConfig.id,
           set: { baseUrl, token: args.token, updatedAt: new Date() },
+        });
+      ctx.invalidateQueries();
+      return { ok: true, configured: true, error: null };
+    },
+  }),
+
+  getPersonaConfig: defineAction({
+    description:
+      "Returns the call persona (assistant display name and persona note) for this Space, or configured=false when none has been set and the model speaks as itself (Muse).",
+    request: z.object({}),
+    response: z.object({
+      configured: z.boolean(),
+      assistantName: z.string().nullable(),
+      personaNote: z.string().nullable(),
+      updatedAt: z.string().nullable(),
+    }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.personaConfig)
+        .where(eq(schema.personaConfig.id, 1))
+        .limit(1);
+      const row = rows[0];
+      if (!row) {
+        return { configured: false, assistantName: null, personaNote: null, updatedAt: null };
+      }
+      return {
+        configured: true,
+        assistantName: row.assistantName,
+        personaNote: row.personaNote,
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    },
+  }),
+
+  setPersonaConfig: defineAction({
+    description:
+      "Sets the call persona: assistantName is the name shown in the call UI and used in the reply prompt (empty = the model speaks as itself, Muse), personaNote is extra persona context for the prompt (empty = none). With both empty, the persona is cleared back to the default.",
+    request: z.object({
+      assistantName: z.string().trim().max(100),
+      personaNote: z.string().trim().max(2000),
+    }),
+    response: z.object({
+      ok: z.boolean(),
+      configured: z.boolean(),
+      error: z.string().nullable(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      if (!args.assistantName && !args.personaNote) {
+        await db.delete(schema.personaConfig).where(eq(schema.personaConfig.id, 1));
+        ctx.invalidateQueries();
+        return { ok: true, configured: false, error: null };
+      }
+      await db
+        .insert(schema.personaConfig)
+        .values({
+          id: 1,
+          assistantName: args.assistantName || null,
+          personaNote: args.personaNote || null,
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: schema.personaConfig.id,
+          set: {
+            assistantName: args.assistantName || null,
+            personaNote: args.personaNote || null,
+            updatedAt: new Date(),
+          },
         });
       ctx.invalidateQueries();
       return { ok: true, configured: true, error: null };

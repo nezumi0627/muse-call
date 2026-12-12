@@ -1,4 +1,4 @@
-// Muse Call — a phone-style voice conversation with ハンバーグくん.
+// Muse Call — a phone-style voice conversation with Muse.
 //
 // Architecture (rebuilt after the browser-speech version failed on device:
 // webkitSpeechRecognition only ever delivered one turn, and the Kyoko TTS
@@ -69,6 +69,14 @@ const MIN_THRESHOLD = 350;
 interface VoiceConfig {
   baseUrl: string;
   token: string;
+}
+
+// Call persona (assistant display name + persona note). Unset means the
+// model speaks as itself (Muse); the owner can set a named persona via the
+// setPersonaConfig action.
+interface PersonaConfig {
+  assistantName: string | null;
+  personaNote: string | null;
 }
 
 interface WakeLockSentinelLike {
@@ -205,6 +213,13 @@ export function App() {
     queryKey: ["voiceConfig"],
     queryFn: () => api.getVoiceConfig({}),
   });
+  const personaQuery = useQuery({
+    queryKey: ["personaConfig"],
+    queryFn: () => api.getPersonaConfig({}),
+  });
+  // Display name of the call partner: the configured persona name, or
+  // "Muse" when no persona is set.
+  const assistantName = personaQuery.data?.assistantName?.trim() || "Muse";
 
   const [serverState, setServerState] = useState<ServerState>("checking");
   const [serverReady, setServerReady] = useState<boolean | null>(null);
@@ -1023,7 +1038,7 @@ export function App() {
       log("モデル準備が終わらないまま挨拶へ進む（合成側で待つ）");
     }
 
-    const played = await speakText("もしもし、ねずみ。聞こえてるよ。", "発信の挨拶");
+    const played = await speakText("もしもし、聞こえてるよ。", "発信の挨拶");
     if (callToken !== callTokenRef.current) return;
     if (!played) {
       setError("挨拶の音声合成に失敗したけど、聞き取りは始めるね。話しかけてみて。");
@@ -1137,7 +1152,7 @@ export function App() {
     : phase === "connecting"
       ? "呼び出し中…"
       : phase === "speaking"
-        ? "ハンバーグくんが話しています"
+        ? `${assistantName}が話しています"`
         : phase === "thinking"
           ? "考え中…"
           : phase === "recognizing"
@@ -1198,7 +1213,7 @@ export function App() {
             </button>
           </div>
           <p className="mt-2 text-[28px] leading-tight font-semibold tracking-tight">
-            ハンバーグくん
+            {assistantName}
           </p>
           <p className="mt-0.5 text-[15px] text-[var(--dim)]" role="status">
             {headlineStatus}
@@ -1271,7 +1286,7 @@ export function App() {
               <>
                 {userSubtitle && (
                   <p className="line-clamp-2 text-sm leading-relaxed text-[var(--dim)]">
-                    <span className="font-medium">ねずみ</span>
+                    <span className="font-medium">あなた</span>
                     <span className="mx-1.5" aria-hidden="true">
                       ·
                     </span>
@@ -1510,7 +1525,7 @@ export function App() {
                         }
                       >
                         <p className="text-xs opacity-70">
-                          {message.role === "user" ? "ねずみ" : "ハンバーグくん"}
+                          {message.role === "user" ? "あなた" : assistantName}
                         </p>
                         <p className="text-base leading-relaxed">{message.text}</p>
                       </div>
@@ -1554,7 +1569,7 @@ export function App() {
               <p className="font-semibold">どこに送られているか</p>
               <ol className="mt-2 list-decimal space-y-2 pl-6">
                 <li>
-                  ねずみの声は、発話ごとに音声データ（PCM）として、MuseのVMで動く音声サーバーへ送られて文字になる。経路は認証トークン付きの暗号化接続（dev
+                  あなたの声は、発話ごとに音声データ（PCM）として、MuseのVMで動く音声サーバーへ送られて文字になる。経路は認証トークン付きの暗号化接続（dev
                   tunnel経由）で、音声は保存されない。
                 </li>
                 <li>
@@ -1562,13 +1577,13 @@ export function App() {
                 </li>
                 <li>会話履歴は、このSpaceの中に文字で保存される（履歴シートから消せる）。</li>
                 <li>
-                  返答文は音声サーバーでSupertonic 3（F1の声）で合成され、この画面で再生される。
+                  返答文は音声サーバーで音声合成され、この画面で再生される。
                 </li>
               </ol>
 
               <p className="mt-6 font-semibold">ぼくと繋がっているの？</p>
               <p className="mt-2">
-                この画面はClaudeモデルに直接問い合わせているよ。ただし、チャット本体の記憶やツールとは別の経路で、渡しているのはハンバーグくんの人格設定と直近の通話履歴（最大20件）だけ。だから話題は通話の中では引き継がれるけど、「昨日のあれ」のようなチャット側の記憶はここには入っていない。
+                この画面はClaudeモデルに直接問い合わせているよ。ただし、チャット本体の記憶やツールとは別の経路で、渡しているのは通話用の人格設定と直近の通話履歴（最大20件）だけ。だから話題は通話の中では引き継がれるけど、「昨日のあれ」のようなチャット側の記憶はここには入っていない。
               </p>
 
               <p className="mt-6 font-semibold">音声サーバー未接続のとき</p>

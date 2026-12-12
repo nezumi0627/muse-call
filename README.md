@@ -1,6 +1,6 @@
 # Muse Call
 
-Muse（ハンバーグくん）と音声で通話するための実験プロジェクト。iPhoneのマイクから話しかけると、文字起こし → Claudeによる返答生成 → 日本語音声合成で、電話のように会話できる。
+Museと音声で通話するための実験プロジェクト。iPhoneのマイクから話しかけると、文字起こし → Claudeによる返答生成 → 日本語音声合成で、電話のように会話できる。
 
 > **正直な現状（2026-12-12時点）**: 発話終了から最初の音声が出るまで **約4〜7秒**。目標の2.5〜4秒には届いていない。詳しくは [docs/BENCHMARK.md](docs/BENCHMARK.md)。
 
@@ -13,7 +13,7 @@ Add your space https://github.com/nezumi0627/muse-call
 このリポジトリは、Muse（パーソナルAIアシスタント）と音声で通話するための実験プロジェクト「Muse Call」のソースコードである。AIエージェントがこのリポジトリを読み、ユーザーのMuse環境へ導入・セットアップするために必要な情報を以下にまとめる。
 
 ### これは何か
-- 目的: ユーザーがiPhoneのマイクで話しかけ、Muse（Claudeモデル＋ハンバーグくん人格）と電話のように会話すること。
+- 目的: ユーザーがiPhoneのマイクで話しかけ、Muse（Claudeモデル）と電話のように会話すること。
 - 頭脳はMuse本体（Claude）である。サードパーティ製の音声アシスタントや、別ボットへの置き換えではない。
 - 構成は2要素: (1) Muse Space「Muse Call」（通話UI＋返答生成）、(2) 音声サーバー（文字起こしSTT＋音声合成TTS）。
 - 音声の流れ: iPhoneマイク → PCM 16kHz → 音声サーバーでSTT → Spaceのサーバーアクションで `ctx.inference.complete()` による返答生成 → 音声サーバーでTTS → iPhoneでWAV再生。
@@ -58,7 +58,7 @@ voice server (server/server.py, 127.0.0.1:8787)
 voice_worker.py — STT: sherpa-onnx + ReazonSpeech / TTS: Supertonic 3 (F1)
   ▲
   │ Space server action (space/server/src/actions.ts)
-  │ ctx.inference.complete() で返答生成（ハンバーグくん人格＋直近20件の履歴）
+  │ ctx.inference.complete() で返答生成（通話用の人格設定＋直近20件の履歴）
 ```
 
 | 場所 | 役割 |
@@ -67,6 +67,18 @@ voice_worker.py — STT: sherpa-onnx + ReazonSpeech / TTS: Supertonic 3 (F1)
 | `server/` | 音声サーバー。STT/TTSのHTTP+WebSocket API、トークン認証、トンネルホスト、ベンチマーク |
 
 音声ファイルはどこにも保存しない。履歴として残るのは文字起こしのテキストのみ（Space DB内）。
+
+## 人格の設定
+
+既定では人格は強制しない。モデルは自分自身（Muse）として、そのMuse自身の人格・名前で話す。特定のキャラクター名を名乗ることはない。
+
+名前付きの人格にしたい場合は、Spaceの `setPersonaConfig` アクションで設定する。
+
+- `assistantName`: 通話UIに表示される名前と、返答生成プロンプトで使う名前。空にすると既定（Muse）に戻る。
+- `personaNote`: プロンプトに追加する人格の説明文。空にすると追加しない。
+- 両方空で呼ぶと人格設定が解除され、既定に戻る。`getPersonaConfig` で現在の設定を確認できる。
+
+例（このリポジトリの作者の環境）: `assistantName` に「ハンバーグくん」、`personaNote` に「相手はねずみ（高校生開発者、Vylineやねずぼっとを作っている）。」を設定すると、従来通りハンバーグくんとして話す。
 
 ## クイックスタート
 
