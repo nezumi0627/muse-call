@@ -1,0 +1,42 @@
+# secrets / local runtime
+token.txt
+*.log
+.tunnel-state/
+__pycache__/
+*.pyc
+
+# models (large, fetched separately — see docs/SETUP.md)
+*.onnx
+*.onnx.json
+models/
+voice-call-models/
+
+# bench raw data (summaries live in docs/)
+bench-*.json
+bench_after*.json
+bench-after*.json
+bench-baseline*.json
+
+# python venvs
+.venv/
+.venv-piper/
+venv/
+super_try/
+
+# node
+node_modules/
+dist/
+dist-cvm/
+*.tsbuildinfo
+
+# space runtime data (never commit: holds real history + voice token)
+app.db
+app.db-*
+.space-build/
+
+# audio samples
+*.wav
+*.mp3
+
+# os
+.DS_Store

@@ -1,0 +1,8 @@
+{
+  "description": "A voice call app for talking with Muse (ハンバーグくん) by speaking into the microphone and hearing spoken replies with subtitles.",
+  "entry": "client/dist/index.html",
+  "name": "Muse Call",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "muse-call"
+}

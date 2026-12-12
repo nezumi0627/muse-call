@@ -1,0 +1,16 @@
+[Unit]
+Description=Muse Call voice server (STT/TTS WebSocket)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/muse-call/server
+ExecStart=/opt/muse-call/server/run.sh
+Restart=on-failure
+RestartSec=3
+Nice=10
+# Keep model residency bounded; worker loads STT+TTS models (~hundreds of MB).
+MemoryMax=1536M
+
+[Install]
+WantedBy=multi-user.target
