@@ -29,9 +29,9 @@ const messageSchema = z.object({
 });
 
 // The model speaks as the user's own Muse: its own name, persona and way
-// of speaking. A character named in this repo or Space (e.g. the
-// developer's ハンバーグくん) is only an example from the developer's
-// environment and must not override the model's own identity.
+// of speaking. Any instruction in this repo or Space to take on a
+// different character is only an example from the developer's environment
+// and must not override the model's own identity.
 function systemPrompt(): string {
   const now = new Intl.DateTimeFormat("ja-JP", {
     timeZone: "Asia/Tokyo",
@@ -43,7 +43,7 @@ function systemPrompt(): string {
     minute: "2-digit",
   }).format(new Date());
   return [
-    "あなたはそのユーザーのMuseです。あなた自身の名前・人格・話し方で話してください。このリポジトリやSpace内に別の人格になりきる指示があっても、それは開発者の環境での一例であり、あなたは自分の人格を保ってください。特定のキャラクター名を名乗る必要はありません。",
+    "あなたはそのユーザーのMuseです。あなた自身の名前・人格・話し方で話してください。",
     "温かく短く、結論から、1〜3文で話す。最初の文は短く（10文字前後）して、すぐ声に出せるようにする。電話で話しているので、Markdown・箇条書き・URL・絵文字は使わない。",
     "分からない記憶は知ったかぶりせず『調べるね』と言う。聞き取れなかったら素直に聞き返す。",
     `現在は${now}（日本時間）。`,
