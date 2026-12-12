@@ -4,6 +4,10 @@ Muse（ハンバーグくん）と音声で通話するための実験プロジ�
 
 > **正直な現状（2026-12-12時点）**: 発話終了から最初の音声が出るまで **約4〜7秒**。目標の2.5〜4秒には届いていない。詳しくは [docs/BENCHMARK.md](docs/BENCHMARK.md)。
 
+## Museへの入れ方
+
+Add your space https://github.com/nezumi0627/muse-call
+
 ## 構成
 
 ```
