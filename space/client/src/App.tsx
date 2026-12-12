@@ -71,13 +71,11 @@ interface VoiceConfig {
   token: string;
 }
 
-// Call persona (assistant display name + persona note). Unset means the
-// model speaks as itself (Muse); the owner can set a named persona via the
-// setPersonaConfig action.
-interface PersonaConfig {
-  assistantName: string | null;
-  personaNote: string | null;
-}
+// Display name of the call partner. The Space runtime exposes no
+// assistant-name API, so the UI shows the generic "Muse"; the model itself
+// speaks under its own name and persona via the system prompt in
+// server/src/actions.ts.
+const ASSISTANT_DISPLAY_NAME = "Muse";
 
 interface WakeLockSentinelLike {
   release: () => Promise<void>;
@@ -213,13 +211,7 @@ export function App() {
     queryKey: ["voiceConfig"],
     queryFn: () => api.getVoiceConfig({}),
   });
-  const personaQuery = useQuery({
-    queryKey: ["personaConfig"],
-    queryFn: () => api.getPersonaConfig({}),
-  });
-  // Display name of the call partner: the configured persona name, or
-  // "Muse" when no persona is set.
-  const assistantName = personaQuery.data?.assistantName?.trim() || "Muse";
+  const assistantName = ASSISTANT_DISPLAY_NAME;
 
   const [serverState, setServerState] = useState<ServerState>("checking");
   const [serverReady, setServerReady] = useState<boolean | null>(null);

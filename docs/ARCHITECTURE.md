@@ -16,7 +16,7 @@
 │  │ actions.ts   │ getVoiceConfig（Space DB: messages, voice_config）│
 │  └──────────────┘                                                  │
 │  頭脳: ctx.inference.complete()（Claude、同期・ストリーミングなし） │
-│  人格: 既定はMuse自身（persona_configで名前・人格を上書き可）。1〜3文・240字以内・最初の文は短く。 │
+│  人格: そのMuse自身のものを引き継ぐ（プロンプトで指示。設定項目なし）。1〜3文・240字以内・最初の文は短く。 │
 │  履歴: 直近20件（user + assistant）を毎回プロンプトに含める。       │
 └──────────────┬──────────────────────────────┬─────────────────────┘
                │ HTTPS fetch (dev tunnel)     │ actions API
